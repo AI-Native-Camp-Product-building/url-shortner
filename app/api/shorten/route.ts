@@ -4,8 +4,8 @@ import { generateShortCode } from "@/lib/shortcode";
 
 function isValidUrl(url: string): boolean {
   try {
-    new URL(url);
-    return true;
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
   } catch {
     return false;
   }
@@ -13,11 +13,20 @@ function isValidUrl(url: string): boolean {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    let body: Record<string, unknown>;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
     const { url } = body;
 
-    if (!url) {
+    if (typeof url !== "string" || url.trim().length === 0) {
       return NextResponse.json({ error: "URL is required" }, { status: 400 });
+    }
+
+    if (url.length > 2048) {
+      return NextResponse.json({ error: "URL too long (max 2048 characters)" }, { status: 400 });
     }
 
     if (!isValidUrl(url)) {
@@ -45,10 +54,12 @@ export async function POST(request: Request) {
           originalUrl: record.originalUrl,
         });
       } catch (error: unknown) {
-        if (
-          error instanceof Error &&
-          error.message.includes("Unique constraint")
-        ) {
+        const isUniqueViolation =
+          (error instanceof Error && (
+            error.message.includes("Unique constraint") ||
+            error.message.includes("UNIQUE constraint failed")
+          ));
+        if (isUniqueViolation) {
           continue;
         }
         throw error;
