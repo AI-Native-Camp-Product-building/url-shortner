@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# URL Shortener
 
-## Getting Started
+Next.js 기반 개인용 URL 단축 서비스.
 
-First, run the development server:
+## Tech Stack
+
+- Next.js 16 (App Router)
+- TypeScript
+- Prisma 7 + SQLite
+- Tailwind CSS 4
+
+## 시작하기
 
 ```bash
+# 의존성 설치
+npm install
+
+# DB 마이그레이션
+npx prisma migrate dev
+
+# 개발 서버
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`http://localhost:3000`에서 접속.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## API
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### POST /api/shorten
 
-## Learn More
+URL 단축 요청.
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+curl -X POST http://localhost:3000/api/shorten \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://example.com/long/path"}'
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```json
+{
+  "shortCode": "a1b2c3",
+  "shortUrl": "http://localhost:3000/a1b2c3",
+  "originalUrl": "https://example.com/long/path"
+}
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### GET /:shortCode
 
-## Deploy on Vercel
+단축 URL 접속 시 원본 URL로 302 리다이렉트.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 프로젝트 구조
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+app/
+├── page.tsx                 # 웹 UI (입력 폼 + 결과 + 히스토리)
+├── [shortCode]/route.ts     # 리다이렉트 핸들러
+└── api/shorten/route.ts     # URL 단축 API
+lib/
+├── prisma.ts                # Prisma 클라이언트 싱글턴
+└── shortcode.ts             # Base62 단축코드 생성 (crypto)
+prisma/
+└── schema.prisma            # DB 스키마
+```
+
+## 데이터 모델
+
+```prisma
+model Url {
+  id          Int      @id @default(autoincrement())
+  shortCode   String   @unique
+  originalUrl String
+  createdAt   DateTime @default(now())
+}
+```
